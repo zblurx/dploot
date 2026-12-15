@@ -48,7 +48,8 @@ class APP_BOUND_KEY(Structure):
         else: # from https://github.com/runassu/chrome_v20_decryption/blob/main/decrypt_chrome_v20_cookie.py
             aes_key = bytes.fromhex("B31C6E241AC846728DA9C1FAC4936651CFFB944D143AB816276BCC6DA0284787")
             chacha20_key = bytes.fromhex("E98F37D7F4E1FA433D19304DC2258042090E2D1D7EEA7670D41F738D08729660")
-            xor_key = bytes.fromhex("CCF8A1CEC56605B8517552BA1A2D061C03A29E90274FB2FCF59BA4B75C392390")
+            xor_key1 = bytes.fromhex("CCF8A1CEC56605B8517552BA1A2D061C03A29E90274FB2FCF59BA4B75C392390")
+            xor_key2 = bytes.fromhex("208A6DA7114A44E6B463114BD9DA397E939ADEFEDBF4588117926B0F2C503158")
             
             flag = self["Key"][0]
             
@@ -59,15 +60,23 @@ class APP_BOUND_KEY(Structure):
                     cipher = AES.new(aes_key, AES.MODE_GCM, nonce=iv)
                 elif flag == 2:
                     cipher = ChaCha20_Poly1305.new(key=chacha20_key, nonce=iv)
-            elif flag == 3 and cng_chromekey is not None:
-                # Prepare the chromekey
-                cng_chromekey = CHROME_KEY_DATA_BLOB(cng_chromekey)["Key"]
+            elif flag == 3 or flag == 4:
+                if flag == 3 and cng_chromekey["Google Chromekey1"] is not None:
+                    # Prepare the chromekey
+                    cng_key = CHROME_KEY_DATA_BLOB(cng_chromekey["Google Chromekey1"])["Key"]
+                    xor_key = xor_key1
+
+                
+                elif flag == 4 and cng_chromekey["Google Chromekey2"] is not None:
+                    # Prepare the chromekey
+                    cng_key = CHROME_KEY_DATA_BLOB(cng_chromekey["Google Chromekey2"])["Key"]
+                    xor_key = xor_key2
 
                 encrypted_aes_key = self["Key"][1:33]
                 iv = self["Key"][33:45]
                 encrypted_text = self["Key"][45:77]
                                 
-                cipher = AES.new(cng_chromekey, AES.MODE_CBC, b"\x00" * 16)
+                cipher = AES.new(cng_key, AES.MODE_CBC, b"\x00" * 16)
                 intermediate_key = cipher.decrypt(ciphertext=encrypted_aes_key)
                 xored_intermediate_key = byte_xor(intermediate_key, xor_key)
                 cipher = AES.new(xored_intermediate_key, AES.MODE_GCM, nonce=iv)
@@ -337,7 +346,7 @@ class BrowserTriage(Triage):
         )
             
     def triage_browsers(
-        self, gather_cookies: bool = False, bypass_shared_violation: bool = False, cng_chromekey: bytes = None
+        self, gather_cookies: bool = False, bypass_shared_violation: bool = False, cng_chromekey: Dict[str,bytes] = {}
     ) -> Tuple[List[LoginData], List[Cookie]]:
         credentials = []
         cookies = []
@@ -365,7 +374,7 @@ class BrowserTriage(Triage):
         user: str,
         gather_cookies: bool = False,
         bypass_shared_violation: bool = False,
-        cng_chromekey: bytes = None,
+        cng_chromekey: Dict[str,bytes] = {},
     ) -> Tuple[List[LoginData], List[Cookie]]:
         return self.triage_chrome_browsers_for_user(
             user=user,
@@ -379,7 +388,7 @@ class BrowserTriage(Triage):
         user: str,
         gather_cookies: bool = False,
         bypass_shared_violation: bool = False,
-        cng_chromekey: bytes = None,
+        cng_chromekey: Dict[str,bytes] = {},
     ) -> Tuple[List[LoginData], List[Cookie]]:
         credentials = []
         cookies = []
