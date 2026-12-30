@@ -60,9 +60,12 @@ class BrowserAction(DPLootAction):
                 logging.info("Triage SYSTEM CNG files\n")
 
                 for cng_file in triage.triage_system_cng():
-                    if cng_file.cng_blob["Name"].decode("utf-16le").rstrip("\0") == "Google Chromekey1":
-                            logging.info("Found CNG Google ChromeKey1\n")
-                            cng_chromekey = cng_file.decrypted_private_key
+                    cng_blob_name = cng_file.cng_blob["Name"].decode("utf-16le").rstrip("\0")
+                    if cng_blob_name.startswith("Google Chromekey"):
+                        logging.info(f"Found CNG {cng_blob_name}\n")
+                        cng_chromekey = cng_file.decrypted_private_key
+                        if cng_blob_name == "Google Chromekey2":
+                            break
 
             triage = BrowserTriage(
                 target=self.target,
